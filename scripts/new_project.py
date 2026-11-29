@@ -3,13 +3,18 @@
 
 Usage:
     python scripts/new_project.py my-video --title "My Video"
+    python scripts/new_project.py my-video --title "My Video" --resolution landscape
     python scripts/new_project.py campus-talk --title "Campus Talk" --kind html
+    python scripts/new_project.py bridge-cut --title "Bridge Cut" --kind remotion
     python scripts/new_project.py notes --title "Notes" --kind blank
 
 Kinds:
-    remotion  copy templates/bridge into engine/src/videos/<slug> and register it
-    html      copy templates/html/starter.html into projects/<slug>/aset/
-    blank     only PROJECT.md, naskah.md and aset/
+    hyperframes  (default) scaffold projects/<slug>/video/ with the pinned
+                 HyperFrames CLI (HTML composition, renders to MP4)
+    remotion     copy templates/bridge into engine/src/videos/<slug> and register
+                 it; only for bridge-derived three.js work
+    html         copy templates/html/starter.html into projects/<slug>/aset/
+    blank        only PROJECT.md, naskah.md and aset/
 """
 
 from __future__ import annotations
@@ -18,6 +23,8 @@ import argparse
 import json
 import re
 import shutil
+import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -151,17 +158,50 @@ def create_remotion(slug: str, composition_id: str) -> None:
     write_registry(entries)
 
 
+def create_hyperframes(project: Path, resolution: str, title: str) -> None:
+    destination = project / "video"
+    if destination.exists():
+        raise SystemExit(f"video project already exists: {destination}")
+    wrapper = ROOT / "scripts" / "hyperframes_cli.py"
+    command = [
+        sys.executable,
+        str(wrapper),
+        "init",
+        str(destination),
+        "--non-interactive",
+        "--resolution",
+        resolution,
+        "--skip-skills",
+    ]
+    result = subprocess.run(command)
+    if result.returncode != 0:
+        raise SystemExit("hyperframes init failed; fix the error above and re-run")
+
+    meta_path = destination / "meta.json"
+    if meta_path.is_file():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["id"] = project.name
+        meta["name"] = title
+        meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("slug", help="folder name, lowercase with dashes")
     parser.add_argument("--title", default=None, help="human title")
     parser.add_argument(
         "--kind",
-        choices=("remotion", "html", "blank"),
-        default="remotion",
-        help="project type (default: remotion)",
+        choices=("hyperframes", "remotion", "html", "blank"),
+        default="hyperframes",
+        help="project type (default: hyperframes)",
     )
     parser.add_argument("--id", default=None, help="Remotion composition id")
+    parser.add_argument(
+        "--resolution",
+        default="portrait",
+        help="HyperFrames canvas preset: portrait (1080x1920, default), "
+        "landscape (1920x1080), square, or a 4k/1440p variant",
+    )
     args = parser.parse_args()
 
     slug = args.slug.strip()
@@ -187,7 +227,14 @@ def main() -> int:
     (project / "PROJECT.md").write_text(project_doc(title), encoding="utf-8")
     (project / "naskah.md").write_text(script_doc(title), encoding="utf-8")
 
-    if args.kind == "remotion":
+    if args.kind == "hyperframes":
+        create_hyperframes(project, args.resolution, title)
+        print(f"created projects/{slug} + projects/{slug}/video (HyperFrames)")
+        print("\nnext:")
+        print(f"  python scripts/hyperframes_cli.py preview projects/{slug}/video")
+        print(f"  python scripts/hyperframes_cli.py check projects/{slug}/video --snapshots")
+        print(f"  python scripts/hyperframes_cli.py render projects/{slug}/video --output projects/{slug}/render/final.mp4")
+    elif args.kind == "remotion":
         create_remotion(slug, composition_id)
         print(f"created projects/{slug} + engine/src/videos/{slug}")
         print(f"composition id: {composition_id}")

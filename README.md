@@ -1,166 +1,117 @@
 # Claude Animated Shorts
 
-> **Rules for AI:** read [`AGENTS.md`](AGENTS.md) first, then
-> [`LESSONS.md`](LESSONS.md) for the failure log. Open the project's
-> `PROJECT.md` for current status before starting any work.
+> **Rules for AI:** read [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md) first, verify the environment with [`SETUP_CHECK.md`](SETUP_CHECK.md), and check [`LESSONS.md`](LESSONS.md) before modifying timelines or rendering. For migrating legacy Remotion patterns, read [`REMOTION_TO_HYPERFRAMES.md`](REMOTION_TO_HYPERFRAMES.md).
 
-This repository is two things:
+This repository is a **HyperFrames** video production workspace plus the adapted **"Cartoon 3D / Animated Story Short"** skill and private visual reference studies.
 
-- the free Claude skill from **"How to Make Viral Animated Shorts Using Claude
-  (Full Workflow)"**, with the bridge short source and reference studies;
-- a working video workspace with a runnable Remotion app, an HTML timeline
-  starter, and small scripts for scaffolding, QA, and rendering.
+Every active video is authored as deterministic HTML, CSS, GSAP, Canvas2D, or Three.js compositions inside `projects/<slug>/video/` and rendered frame-by-frame to MP4 using the pinned HyperFrames CLI (`0.9.85`) in [`engine-hyperframes/`](engine-hyperframes/README.md).
 
-The skill makes 55 to 70 second vertical animated stories: 2D characters in a
-colourful 3D world, with ink outlines, a painted town, lens blur, gliding
-cameras, a march score, and sound effects. Everything renders with three.js
-inside Remotion on your own PC, with no AI video generator.
+## Engine
 
-Proven on **The Bridge That Fell for a Song**, a 67 second short about the 1831
-Broughton bridge. A 30 second trailer cut is included as a working example:
-`projects/example-30s/render/final.mp4`, composition `Example30s`.
+- **HyperFrames (`engine-hyperframes/`, active engine)**: HTML, CSS, GSAP (`window.__timelines`), and Three.js/Canvas (`hf-seek` + `window.__hf.buildReady`) rendered deterministically via [`scripts/hyperframes_cli.py`](scripts/hyperframes_cli.py). Includes built-in static linting, headless Chrome layout/contrast/motion checks, contact-sheet review snapshots, audio loudness/onset analysis, and MP4/WebM encoding.
+- **Legacy archive (`engine/`, `templates/bridge/`, `templates/html/`, read-only)**: older Remotion (`BridgeShort`, `Example30s`, `FifaVideo1-3`) and standalone HTML (`window.setTime`) codebases retained strictly for historical reference and porting patterns to HyperFrames. Do not start new videos on Remotion.
 
 ## What this makes
 
-The output is an edited video, rendered with Remotion for three.js shorts or
-with the deterministic HTML timeline for presentation videos. It is not a PPTX,
-a slideshow, or a folder of stills with fades.
+Edited videos with intentional pacing, camera/object motion, typography, sound, and verified MP4 metadata — not slide decks, PPTX files, or static images with fades.
 
-- Every new video starts with research: story references, visual references,
-  and a short treatment.
-- Every scene gets a real object or camera move, not just opacity.
-- Cuts, text, sound, and QA are part of the work, and the deliverable is an MP4
-  with verified metadata.
+- Every new story video starts with reference study (`references/STYLE_BIBLE.md`, `references/reports/`), storylines (`STORYLINES.md`), and a numeric visual spec (`SPEC.md`).
+- Every scene has primary visible motion (`fromTo` GSAP timelines or deterministic `hf-seek` camera/world motion), never opacity fades alone.
+- Quality is enforced before and after encoding (`check --snapshots --json`, `snapshot --review`, `ffprobe`, decoded frame checks, and `audio --json`).
 
-If you want a slide deck, say so explicitly. The default here is a rendered
-video with edit effort.
-
-## What's inside
+## Workspace map
 
 | Path | What it is |
 |---|---|
-| `engine/` | Runnable Remotion app. Start here for three.js shorts. |
-| `templates/bridge/` | Pristine source of the bridge short: world, characters, ink, lens blur, grade, story, camera |
-| `templates/html/` | Generic 12 second HTML timeline starter, deterministic `window.setTime(t)` |
+| `AGENTS.md` / `CLAUDE.md` | AI operating rules, visual standards, pre-render gates, and repo policy |
+| `SKILL.md` | Full animated story short pipeline ported to HyperFrames (story, look targets, Three.js/2D, audio, QA) |
+| `REMOTION_TO_HYPERFRAMES.md` | Complete migration guide mapping Remotion APIs, post-processing, audio, and CLI flags to HyperFrames |
+| `SETUP_CHECK.md` | Step-by-step AI verification checklist for validating local tools, paths, caches, skills, and docs |
+| `LESSONS.md` | Real machine and render failures with concrete adaptations (HyperFrames active + Remotion archive) |
+| `engine-hyperframes/` | Pinned HyperFrames CLI (`0.9.85`) install; active engine for all videos |
+| `scripts/` | `hyperframes_cli.py`, `new_project.py`, `doctor.py`, `fetch_ffmpeg.py` (plus legacy archive scripts) |
 | `templates/project/` | `PROJECT.md` template used by `scripts/new_project.py` |
-| `templates/audio/` | Synthesized sound: SFX, march music, the mix with ducking and loudness |
-| `templates/scripts/` | Stills, side-by-side sheets, shot merge, and frame QA helpers |
-| `scripts/` | Workspace scripts: doctor, scaffold, preview, HTML render, Remotion render, asset fetch |
-| `projects/` | One folder per video. `PROJECT.md` is the status source of truth. |
-| `projects/example-30s/` | 30 second trailer example, composition `Example30s`, 900 frames |
-| `LESSONS.md` | Real failures, why they happened, and how to adapt without turning them into blind bans |
-| `SKILL.md` | The skill: full pipeline, every rule, every fix, and the final look values |
-| `references/STYLE_BIBLE.md` | Script and visual formula measured from 20 reference shorts |
-| `references/reports/` | Seven measured reports: motion, depth, textures, characters, lighting, outlines, grade |
-| `references/frames/` | 38 full size reference frames (540x960) |
-| `references/sheets/` | 20 contact sheets, 60 frames each (1,200 frames) |
+| `templates/audio/` | Synthesized Python audio pipeline (`sfx_gen.py`, `music.py`, `mix.py`) outputting WAV stems for `<audio>` |
+| `templates/scripts/` | Visual QA helpers (`sbs_sheet.py`, `short_qa.py`) and legacy bridge tools |
+| `projects/` | One folder per video (`PROJECT.md`, `naskah.md`, `video/`, `render/`) |
+| `projects/hf-smoke/` | Working HyperFrames smoke test (8 s, 1080x1920, 3 sub-compositions, QA stills + `render/final.mp4`) |
+| `references/` | Private style bible, 7 measured look-match reports, contact sheets, and frames (**do not upload/publish**) |
+| `engine/`, `templates/bridge/`, `templates/html/` | Archived legacy Remotion app and HTML starter kept only as porting/historical reference |
 
-`references/` is private study material. Do not upload, publish, or send it to
-another service.
+## Quick start & AI setup check
 
-## Quick start
+On a fresh machine or before starting work:
 
 ```powershell
 python -m pip install -r requirements.txt
-python -m playwright install chromium
-python scripts/doctor.py
-cd engine
+cd engine-hyperframes
 npm install
-npm run typecheck
-npm run dev
+cd ..
+python scripts/fetch_ffmpeg.py
+python scripts/doctor.py
+python scripts/hyperframes_cli.py doctor --json
 ```
 
-`npm run dev` opens Remotion Studio with the `Starter`, `BridgeShort`, and
-`Example30s` compositions. Render a still before rendering video, always:
+Read [`SETUP_CHECK.md`](SETUP_CHECK.md) so the AI verifies `.ok` and `.checks[]` (Node `>= 22`, HyperFrames `0.9.85`, static `ffmpeg.exe` + `ffprobe.exe` in `D:\hyperframes-tools\ffmpeg\bin`, Chrome headless shell in `D:\hyperframes-cache`, `D:` cache/temp space, and RAM constraints requiring `--workers 1`).
+
+## Inspect the HyperFrames reference project
+
+[`projects/hf-smoke/`](projects/hf-smoke/PROJECT.md) is the working HyperFrames smoke test (`8.0 s`, `1080x1920`, 3 sub-compositions in `video/compositions/`):
 
 ```powershell
-cd engine
-npm run still -- BridgeShort out/check.png --frame 60 --scale 0.5
+# lint + headless Chrome layout/motion/contrast check + annotated snapshots
+python scripts/hyperframes_cli.py check projects/hf-smoke/video --at 0,0.5,2.6,5.6,7.9 --snapshots --json
+
+# capture review sheets (beats, seam strips, phone preview)
+python scripts/hyperframes_cli.py snapshot projects/hf-smoke/video --review
+
+# open live Studio preview (background server)
+python scripts/hyperframes_cli.py preview projects/hf-smoke/video --background
+
+# render MP4 safely with 1 worker on limited RAM
+python scripts/hyperframes_cli.py render projects/hf-smoke/video --output projects/hf-smoke/render/final.mp4 --quality delivery --workers 1
 ```
-
-Engine details, pinned versions, and troubleshooting live in
-[`engine/README.md`](engine/README.md).
-
-## See the example
-
-`projects/example-30s/` is a 900 frame, 30 fps, 1080x1920 trailer cut of the
-bridge short. It shows the excerpt pattern: the project has its own scaffolded
-bridge copy, and `engine/src/videos/example-30s/Excerpt.tsx` imports `BridgeShort`
-from `./Bridge`, then passes a `frameMap` that plays story frames 987-1406, cuts,
-then plays 1545-2024. One canvas, one kit load, two segments.
-
-```powershell
-# inspect a title frame and the end credit
-python scripts/render_remotion.py --still Example30s projects/example-30s/render/qa/f030.png --frame 30 --scale 0.5
-python scripts/render_remotion.py --still Example30s projects/example-30s/render/qa/f885.png --frame 885 --scale 0.5
-
-# render the full 30 seconds
-python scripts/render_remotion.py Example30s projects/example-30s/render/final.mp4 --scale 1.0 --concurrency 1
-```
-
-The example is silent on purpose: the repo does not ship the bridge voice stem.
-The visual pipeline, project scaffold, QA stills, and render command are the
-point. Add `--scale 1.3333` for a 1440x2560 version. Keep `--concurrency 1`
-for this three.js composition: four parallel browser tabs ran out of time on
-frame 145 during the first render.
 
 ## Start a new video
 
-Three project kinds:
+`python scripts/new_project.py` defaults to `--kind hyperframes`:
 
 ```powershell
-# three.js short, copied from templates/bridge and registered in the engine
-python scripts/new_project.py my-short --title "My Short" --kind remotion
+# portrait short (1080x1920, default)
+python scripts/new_project.py my-short --title "My Short"
 
-# HTML presentation video, copied from templates/html/starter.html
-python scripts/new_project.py campus-talk --title "Campus Talk" --kind html
+# landscape presentation / explainer (1920x1080)
+python scripts/new_project.py my-explainer --title "My Explainer" --resolution landscape
 
-# only PROJECT.md, naskah.md, and aset/
+# blank project docs only (PROJECT.md, naskah.md, aset/)
 python scripts/new_project.py notes --title "Notes" --kind blank
 ```
 
-For a Remotion project, edit the copy in `engine/src/videos/<slug>/`, not the
-pristine template. Then:
+Workflow for every new video:
 
 ```powershell
-python scripts/render_remotion.py MyShort projects/my-short/render/final.mp4 --scale 1.3333
+# 1. preview & iterate
+python scripts/hyperframes_cli.py preview projects/my-short/video --background
+python scripts/hyperframes_cli.py lint projects/my-short/video
+
+# 2. pass all automated gates and inspect PNGs
+python scripts/hyperframes_cli.py check projects/my-short/video --at 0,2,4,6 --snapshots --json
+python scripts/hyperframes_cli.py snapshot projects/my-short/video --review
+
+# 3. render final MP4 and verify output
+python scripts/hyperframes_cli.py render projects/my-short/video --output projects/my-short/render/final.mp4 --quality delivery --workers 1
+python scripts/hyperframes_cli.py audio projects/my-short/render/final.mp4 --json
 ```
-
-For an HTML project, preview every key beat before exporting:
-
-```powershell
-python scripts/preview_video.py projects/campus-talk/aset/timeline.html --times 0,4,8,12,16 --out projects/campus-talk/aset/qa
-python scripts/render_html.py projects/campus-talk/aset/timeline.html --out projects/campus-talk/render/video.mp4
-```
-
-Inspect the PNGs yourself or have the agent inspect them. The preview must report
-`brokenImages: []`, `consoleErrors: []`, and `pageErrors: []` before a render.
 
 ## Rules that stay true
 
-- No em dashes in prose or scripts.
-- One paragraph, one idea. Active verbs. Numbers need a source.
-- Every scene needs visible motion, not only a fade.
-- Red is reserved for impossible or wrong findings, never decoration.
-- Foreground over a busy background needs a scrim.
-- Update `PROJECT.md` at the end of every session.
-
-## Notes
-
-- Set `REMOTION_TMP` to a folder on a big drive. Remotion copies `public/` into
-  the temp folder for each bundle. `scripts/render_remotion.py` defaults to
-  `D:\remotion-tmp`.
-- The bridge assets are CC0 Kenney props. `scripts/fetch_bridge_assets.py`
-  downloads only the GLBs the world uses.
-- `projects/example-30s/` is the reference example. Keep it renderable. If you
-  change the `BridgeShort` props, update the example and `templates/bridge/`
-  together.
-- `projects/data-sains-review-5min/` is a finished campus video. Do not modify
-  its timeline, assets, or `render/final.mp4` when working on the workspace.
-- The `engine` stack is pinned. Newer `@react-three/postprocessing` / `three`
-  versions rendered a blank canvas with the bridge post chain.
+- Always invoke the CLI via `python scripts/hyperframes_cli.py` (never bare `npx hyperframes`).
+- Always pass `--workers 1` for local renders on this 11.9 GB RAM machine.
+- No em dashes in prose or scripts; active verbs, one paragraph one idea, numbers require a source.
+- Every scene needs visible primary motion (not opacity fades alone).
+- Foreground over busy backgrounds requires a scrim; preserve safe zones and minimum type floors (`28 px` at `1080`).
+- Past project folders (`projects/data-sains-review-5min/`, `projects/example-30s/`, `projects/fifa-posisi-5min/`) are archived read-only history; do not modify them during other tasks.
 
 ## License
 
-The code and docs are MIT (see `LICENSE`). The reference frames are included for
-style study only.
+The code and docs are MIT (see [`LICENSE`](LICENSE)). Reference frames and reports in `references/` are private study material only.

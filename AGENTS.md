@@ -1,217 +1,198 @@
-# AGENTS.md: Video Workspace
+# AGENTS.md: HyperFrames Video Workspace
 
-Baca ini dulu. Repo ini workspace produksi video, bukan aplikasi yang bisa di-`npm test`.
+Baca ini dulu. Repo ini adalah workspace produksi video berbasis **HyperFrames** (`HTML + CSS + GSAP / Three.js -> MP4` deterministik), bukan aplikasi web yang di-`npm test`.
+
+Semua pekerjaan video aktif dan baru memakai **HyperFrames** lewat [`engine-hyperframes/`](engine-hyperframes/README.md) dan [`scripts/hyperframes_cli.py`](scripts/hyperframes_cli.py). Referensi migrasi dari Remotion ada di [`REMOTION_TO_HYPERFRAMES.md`](REMOTION_TO_HYPERFRAMES.md), dan protokol cek setup untuk AI ada di [`SETUP_CHECK.md`](SETUP_CHECK.md).
 
 ## 1. Peta repo
 
-- `projects/[slug]/`: satu folder per video. Sumber kebenaran status ada di `PROJECT.md`.
-- `engine/`: aplikasi Remotion yang benar-benar bisa dijalankan. Studio, typecheck, still, dan render ada di sini.
-- `engine/src/videos/bridge/`: salinan kerja dari template, dipakai demo `BridgeShort`.
-- `engine/src/videos/example-30s/`: contoh wrapper `Example30s` yang memotong `BridgeShort` lewat prop `frameMap`.
-- `projects/example-30s/`: contoh output 30 detik, status ada di `PROJECT.md`.
-- `templates/bridge/`: source starter animated short (referensi murni). Jangan edit saat mengerjakan project; edit salinannya di `engine/src/videos/<slug>/`.
-- `templates/html/starter.html`: starter timeline HTML 12 detik, deterministik lewat `window.setTime(t)`.
-- `templates/project/PROJECT.md`: template status project yang dipakai `scripts/new_project.py`.
-- `templates/audio/`, `templates/scripts/`: audio dan helper render/QA untuk short.
-- `references/`: bahan studi privat. Jangan upload, publikasi, atau kirim ke layanan lain.
-- `scripts/doctor.py`: cek Node, npm, Python, Playwright, ffmpeg, dependencies, aset bridge, dan ruang temp.
-- `scripts/new_project.py`: scaffold project `remotion`, `html`, atau `blank`.
-- `scripts/preview_video.py`: harness screenshot untuk HTML timeline.
-- `scripts/render_html.py`: render HTML timeline ke MP4 per frame.
-- `scripts/render_remotion.py`: wrapper Remotion dengan temp di drive besar.
-- `scripts/fetch_bridge_assets.py`: unduh props CC0 Kenney yang dipakai `world.ts`.
-- `LESSONS.md`: catatan kegagalan nyata dan cara adaptasi. Baca sebelum mengubah render, cut, atau status project.
-- `SKILL.md`: pipeline animated short (three.js + Remotion). Hanya untuk short; video presentasi HTML punya alur sendiri.
+### Workspace aktif (HyperFrames)
 
-Root repo tidak punya `package.json`, test suite, lint, atau CI. `engine/package.json` hanya untuk app Remotion. Jangan mengarang perintah `npm test` / `npm run build` di root.
+- `AGENTS.md` / `CLAUDE.md` / `README.md`: aturan kerja AI dan panduan workspace.
+- `SKILL.md`: pipeline produksi short animasi 3D bergaya kartun / story short dengan HyperFrames + Three.js / Canvas2D + audio sintetis.
+- `LESSONS.md`: catatan kegagalan nyata dan cara adaptasi. Baca sebelum mengubah timeline, render, atau status project.
+- `REMOTION_TO_HYPERFRAMES.md`: peta lengkap konversi konsep, API, komposisi, post-processing, audio, dan CLI dari Remotion ke HyperFrames.
+- `SETUP_CHECK.md`: daftar cek terstruktur bagi AI untuk memastikan setup HyperFrames dan dokumentasi repo valid.
+- `engine-hyperframes/`: install CLI HyperFrames yang di-pin (`0.9.85`) plus `package.json`. Ini satu-satunya mesin produksi aktif.
+- `scripts/hyperframes_cli.py`: wrapper CLI HyperFrames. **Semua perintah HyperFrames wajib lewat script ini** (cache/temp di `D:`, static `ffmpeg`/`ffprobe`, telemetry off, exit code benar).
+- `scripts/new_project.py`: scaffold project baru (`hyperframes` sebagai default; `--kind blank` untuk catatan saja).
+- `scripts/doctor.py`: cek cepat toolchain lokal (Node, npm, Python, Playwright, HyperFrames CLI, FFmpeg/FFprobe statis, cache di `D:`).
+- `scripts/fetch_ffmpeg.py`: unduh `ffmpeg.exe` + `ffprobe.exe` statis ke `D:\hyperframes-tools\ffmpeg\bin`.
+- `templates/project/PROJECT.md`: template status project untuk `scripts/new_project.py`.
+- `templates/audio/`, `templates/scripts/`: modul sintesis audio (`sfx_gen.py`, `music.py`, `mix.py`) dan helper QA (`sbs_sheet.py`, `short_qa.py`).
+- `references/`: bahan studi privat (`STYLE_BIBLE.md`, `reports/*.md`). **Jangan upload, publikasi, atau kirim ke layanan lain.**
+- `projects/[slug]/`: satu folder per video. Status ada di `PROJECT.md`, komposisi HyperFrames ada di `video/`.
 
-## 2. Mulai sesi
+### Arsip lama (Read-Only, jangan dipakai untuk video baru)
 
-1. Kalau environment baru atau setelah pindah mesin, jalankan `python scripts/doctor.py`.
-2. Baca `LESSONS.md`, terutama bagian render, cut, dan verifikasi.
-3. Buka `projects/[slug]/PROJECT.md`.
-4. Baca bagian **Status**. Lanjut dari item yang belum selesai, bukan dari nol.
-5. Kalau `PROJECT.md` belum ada, buat dengan `scripts/new_project.py`, jangan salin manual.
-6. Setelah sesi, update **Status**: tanggal, yang selesai, yang harus dilanjutkan.
+- `engine/`, `templates/bridge/`, `templates/html/`, `scripts/render_remotion.py`, `scripts/preview_video.py`, `scripts/render_html.py`, `scripts/fetch_bridge_assets.py`: sisa pipeline Remotion dan HTML timeline lama. Dipertahankan hanya sebagai referensi porting ke HyperFrames atau reproduksi proyek masa lalu.
+- `projects/data-sains-review-5min/`, `projects/example-30s/`, `projects/fifa-posisi-5min/`, `projects/hf-smoke/`: proyek lama / uji selesai. Jangan ubah atau render ulang kecuali diminta eksplisit.
 
-Jangan tanya "mau mulai dari mana?" kalau `PROJECT.md` sudah menjawab. Untuk urusan engine, baca `engine/README.md`.
+Root repo tidak punya `package.json`, test suite, lint, atau CI. Jangan mengarang perintah `npm test` / `npm run build` di root.
 
-## 2b. Medium: video Remotion, bukan slide
+## 2. Mulai sesi & cek setup oleh AI
 
-- Setiap video baru dibuat sebagai komposisi Remotion di `engine/` atau timeline HTML deterministik untuk video presentasi. Bukan PPTX, bukan slideshow, bukan kumpulan gambar diam yang diberi fade.
-- Jangan ambil jalan pintas "susun teks dan gambar, export jadi video". Itu menghasilkan deck yang bergerak, bukan video yang diedit.
-- Kerjakan seperti edit video: riset ide dan referensi, tulis treatment dan shot list, tentukan gerak kamera/objek, cut, teks, dan audio, baru implementasi.
-- Riset ide wajib sebelum video baru:
-  1. Baca `references/STYLE_BIBLE.md` dan minimal dua report di `references/reports/`.
-  2. Lihat minimal dua project atau komposisi yang sudah ada untuk memahami pola yang berhasil.
-  3. Kalau masih kurang, cari referensi tambahan di web: struktur cerita, shot, transisi, tipografi, atau sound. Jangan upload atau kirim isi `references/` ke layanan lain.
-  4. Tulis 3 sampai 5 arah treatment singkat, pilih satu dengan alasan, baru scaffold.
-- Setiap scene minimal punya satu gerakan utama yang terlihat, bukan hanya fade. Lihat bagian 5.
-- Kalau user minta cepat atau sederhana, tawarkan versi ringkas yang tetap diedit. Jangan turun ke slide deck tanpa izin dan jangan sembunyikan tradeoff.
+Sebelum membuat atau merender video (atau saat user meminta verifikasi setup):
+
+1. Jalankan protokol cek setup di [`SETUP_CHECK.md`](SETUP_CHECK.md):
+   - `python scripts/doctor.py`
+   - `python scripts/hyperframes_cli.py doctor --json`
+   - Perhatian penting: `hyperframes doctor --json` selalu keluar dengan exit code `0` bahkan saat ada cek gagal. AI **wajib** membaca field `.ok` dan isi `.checks[]` (Node `>= 22`, CLI `0.9.85`, FFmpeg + FFprobe di `D:\hyperframes-tools\ffmpeg\bin`, Chrome di `D:\hyperframes-cache`, ruang disk `D:`, dan status `Memory`).
+2. Baca [`LESSONS.md`](LESSONS.md), terutama bagian render, seek determinism, layout/safe zone, dan RAM terbatas.
+3. Pastikan skill HyperFrames terbaca sebelum menulis komposisi: `/hyperframes`, `/hyperframes-cli`, `/hyperframes-registry`, `/media-use` (lokasi lokal di `~/.agents/skills/` atau `~/.claude/skills/`).
+4. Buka `projects/[slug]/PROJECT.md` (atau buat dengan `scripts/new_project.py` kalau project baru), baca bagian **Status**, dan lanjutkan dari item yang belum selesai.
+5. Setelah sesi, update **Status** di `PROJECT.md`: tanggal, yang selesai, yang harus dilanjutkan.
+
+## 2b. Medium: video HyperFrames, bukan slide
+
+- Setiap video baru dibuat sebagai komposisi HyperFrames di `projects/[slug]/video/`. Bukan PPTX, bukan slideshow, bukan kumpulan gambar diam yang diberi fade.
+- Kontrak dasar HyperFrames (GSAP / DOM):
+  - `video/index.html` sebagai komposisi root (`data-composition-id="main"`, `data-start="0"`, `data-duration`, `data-width`, `data-height`), memuat sub-komposisi dari `compositions/*.html` lewat `data-composition-src`.
+  - Setiap sub-komposisi memakai `<template>` dengan root `#root`, `id` host == `data-composition-id` host == `data-composition-id` `#root` == key di `window.__timelines`.
+  - Satu timeline GSAP `paused` didaftarkan **setelah** semua tween selesai dibangun (dan setelah `document.fonts.ready` / setup async): `window.__timelines["<id>"] = tl`.
+  - Pakai `gsap.fromTo(...)` (bukan `gsap.from(...)`) di dalam sub-komposisi supaya seek ulang tidak menggeser state awal.
+  - Elemen bertiming wajib punya `class="clip"`, `data-start`, dan `data-duration` dalam detik; jangan tween `display`, `visibility`, atau `autoAlpha` pada `.clip` (animasikan child-nya).
+- Kontrak untuk 3D / Three.js / Canvas2D / simulasi (termasuk hasil migrasi dari Remotion):
+  - Dengarkan event `hf-seek`: `window.addEventListener("hf-seek", (e) => { renderAt(e.detail.time); e.detail.waitUntil(promise); })`.
+  - Setup berat (load GLB, build mesh, `renderer.compileAsync`) didaftarkan lewat `window.__hf.buildReady["<key>"]`.
+  - Dilarang memakai `requestAnimationFrame` loop, `Date.now()`, `Math.random()` tanpa seed, CSS `transition`, atau fetch jaringan saat render. Semua visual adalah fungsi deterministik dari `t`.
+- Riset dan pra-produksi sebelum coding komposisi baru:
+  1. Baca `references/STYLE_BIBLE.md` dan minimal dua report di `references/reports/` untuk standar craft dan pengukuran referensi.
+  2. Tulis alternatif treatment (`STORYLINES.md`) dan spesifikasi terukur (`SPEC.md`: resolusi, fps, durasi, palet hex, ukuran font px, kurva easing, daftar shot per beat, daftar `BANNED`).
+  3. Setiap scene minimal punya satu gerakan utama yang terlihat, bukan hanya opacity fade.
 
 ## 3. Struktur project
 
-```
+```text
 projects/[slug]/
 ├── PROJECT.md
 ├── naskah.md
 ├── naskah-draft.md
-├── aset/
+├── SPEC.md                 # opsional tapi wajib untuk film > 15 s
+├── REVIEW.md               # catatan review sebelum/sesudah render final
+├── aset/                   # bahan mentah, sumber, catatan riset
+├── video/                  # komposisi HyperFrames aktif
+│   ├── index.html
+│   ├── meta.json
+│   ├── hyperframes.json
+│   ├── package.json
+│   ├── *.motion.json       # asersi gerak untuk hyperframes check
+│   ├── compositions/       # sub-komposisi <template> per scene
+│   └── assets/             # vendor/gsap.min.js, fonts/, audio/, img/
 └── render/
+    ├── qa/                 # still PNG & sheet inspeksi
+    └── final.mp4
 ```
 
-- Jangan taruh file di luar folder project.
-- Jangan buat `naskah-v2.md`; update `naskah.md` langsung.
-- File kerja boleh berantakan di `naskah-draft.md`, tapi `naskah.md` harus siap baca.
-
-Mulai project baru dengan scaffold, bukan copy-paste manual:
+- Jangan taruh file di luar folder project. Jangan buat `naskah-v2.md`; update `naskah.md` langsung.
+- Mulai project baru dengan scaffold, bukan copy-paste manual:
 
 ```powershell
-python scripts/new_project.py my-short --title "My Short" --kind remotion
-python scripts/new_project.py campus-talk --title "Campus Talk" --kind html
+python scripts/new_project.py my-short --title "My Short"
+python scripts/new_project.py my-landscape --title "My Landscape" --resolution landscape
 python scripts/new_project.py notes --title "Notes" --kind blank
 ```
 
-`remotion` menyalin `templates/bridge/` ke `engine/src/videos/<slug>/` dan mendaftarkan composition id. `html` menyalin `templates/html/starter.html` ke `projects/<slug>/aset/timeline.html`.
+Preset `--resolution` default adalah `portrait` (`1080x1920`). Untuk 16:9 gunakan `landscape` (`1920x1080`). Aset, font (`@font-face`), dan library JS (`gsap.min.js`, `three`, dll.) harus disimpan lokal di `video/assets/` dengan path relatif `assets/...` (tanpa `/` di depan).
 
 ## 4. Gate sebelum render (wajib)
 
-Jangan render/ekspor sebelum lolos semua langkah ini:
+Jangan render MP4 final sebelum semua langkah ini lolos:
 
-1. Jalankan preview di timestamp kunci (pembuka, setiap transisi, setiap beat, frame terakhir). Untuk HTML timeline:
-
-   ```powershell
-   python scripts/preview_video.py projects/<slug>/aset/<file>.html --times 0,4,8,13,16,20,24,30,34,40,46 --out projects/<slug>/aset/qa_preview
-   ```
-
-   Untuk komposisi Remotion, render still di frame yang mewakili setiap shot:
+1. **Lint saat iterasi:**
 
    ```powershell
-   python scripts/render_remotion.py --still <CompositionId> projects/<slug>/render/qa/f060.png --frame 60 --scale 0.5
+   python scripts/hyperframes_cli.py lint projects/<slug>/video
    ```
 
-2. Buka sendiri PNG hasilnya. Cek:
-   - gambar/aset hilang, broken image, atau area putih kosong;
-   - teks, kartu, atau badge tumpang tindih atau terpotong;
-   - elemen penting keluar safe area atau tertutup layer lain;
-   - z-order salah (highlight di belakang teks, jurnal menutup teks putih);
-   - frame blank/freeze dan transisi yang tidak masuk akal;
-   - path aset relatif terhadap lokasi file HTML.
-3. Untuk preview HTML, `report.json` wajib `brokenImages: []`, `consoleErrors: []`, `pageErrors: []`. Kalau tidak, perbaiki dulu.
-4. Baru render video. Jangan suruh user yang mengecek; laporkan path screenshot dan hasil lolos/gagal.
+2. **Full browser gate (`check`) di timestamp kunci:**
 
-Preview bukan real-time recording. `window.setTime(t)` harus menghasilkan frame deterministik.
+   ```powershell
+   python scripts/hyperframes_cli.py check projects/<slug>/video --at 0,2,4,6,8 --snapshots --json
+   ```
 
-## 5. Standar animasi
+   Pastikan `ok: true` dan `browserSkipped: false` (kalau `browserSkipped: true`, audit layout/motion/contrast belum berjalan). Semua error (`lint`, `runtime`, `layout`, `motion`, `contrast`, `audio`) harus nol. Semua warning craft (`text_below_floor`, `dead_stretch`, `line_unread`, `first_frame_empty`, `film_silent`) dan `outside_safe_zone` wajib ditinjau dan dijelaskan atau diperbaiki.
 
-- Fade in/fade out saja tidak cukup. Setiap scene minimal punya satu gerakan objek:
-  kertas masuk/miring/zoom, highlighter menyapu, stempel menghantam, garis grafik menggambar, angka menghitung, kartu/panah bergerak.
-- Elemen masuk dengan gerak lalu settle. Opacity hanya pendukung, bukan animasi utama.
-- Semua state timeline dari `window.setTime(t)`. Jangan pakai CSS `transition`, `Date.now()`, atau `Math.random()` untuk elemen yang dirender per frame; hasil preview dan render bisa beda.
-- Satu beat = satu ide. Reaksi visual mendarat 0–3 frame sebelum kata yang relevan.
+3. **Snapshot visual & review:**
+
+   ```powershell
+   python scripts/hyperframes_cli.py snapshot projects/<slug>/video --at 0,2,4,6 --no-end --output-dir projects/<slug>/render/qa
+   python scripts/hyperframes_cli.py snapshot projects/<slug>/video --review
+   ```
+
+4. **Buka sendiri PNG hasilnya** (jangan suruh user mengecek). Cek:
+   - gambar/aset/font hilang, area kosong, atau frame 0 gelap/kosong;
+   - teks, kartu, atau badge tumpang tindih, terpotong, atau keluar safe zone (untuk `1080x1920`, area aman umum `x: 120..888, y: 288..1248`, menyempit ke `x: 120..780` di bawah `y: 840`);
+   - kontras cukup dan z-order benar (highlight di belakang teks, scrim di atas background ramai);
+   - tidak ada freeze/static sweep yang tidak disengaja.
+5. **Baru render video**, lalu cek file output dengan `ffprobe`, ekstrak frame sampel (`-fps_mode passthrough`), dan cek audio (`python scripts/hyperframes_cli.py audio projects/<slug>/render/final.mp4 --json`).
+
+## 5. Standar animasi dan aturan visual
+
+- Fade in/fade out saja tidak cukup. Setiap scene minimal punya satu gerakan objek atau kamera yang jelas; elemen masuk dengan gerak lalu settle.
+- Satu beat = satu ide. Reaksi visual mendarat selaras dengan kata/hit audio.
+- Semua state timeline deterministik dari waktu HyperFrames (`window.__timelines` atau `hf-seek`). Jangan pakai CSS `transition`, `requestAnimationFrame` clock, `Date.now()`, atau `Math.random()` tanpa seed.
 
 ### Aturan visual yang tidak boleh dilanggar
 
-- **Jangan pakai bilah warna vertikal di tepi kiri elemen.** `border-left` berwarna, pita merah di sisi kiri kartu, atau garis aksen kiri terlihat seperti template dan membuat layout miring. Pakai garis horizontal, underline, aksen di dalam elemen, atau stempel.
-- **Foreground di atas background ramai wajib punya scrim.** Kalau teks, kartu, atau angka diletakkan di atas grafik, dokumen, tekstur, atau garis yang bergerak, pasang backdrop gelap/paper di belakangnya supaya background tidak menyerang foreground. Scrim ikut animasi muncul/hilang bersama elemennya, jangan muncul mendadak.
-- **Periksa kontras dan z-order, bukan cuma posisi.** Teks tidak boleh menabrak elemen lain, dan tidak boleh ada garis/aset di belakang teks yang membuat huruf susah dibaca.
-- **Setiap scene butuh gerakan utama yang terlihat.** Fade saja tidak pernah cukup; minimal satu objek bergerak, satu garis menggambar, satu angka menghitung, atau satu kamera bergerak per beat besar.
-- **Merah hanya untuk satu hal: temuan yang mustahil/salah.** Jangan pakai merah untuk nomor bab, label, ikon, panah, bar chart, badge netral, atau aksen dekoratif. Kalau semua elemen merah, penonton berhenti melihat mana yang benar-benar penting. Palet kerja: hitam, bone/putih, dan kuningan (`--acc`) hanya untuk satu atau dua highlight. Jangan jadikan kuningan warna struktural untuk nomor, label, ikon, atau garis. Merah bata (`--alert`) khusus temuan.
-- **Jangan pakai garis border berwarna.** Kalau garis benar-benar perlu, pakai hairline netral (`rgba(...,0.14)`), bukan merah atau aksen. Warna aksen hanya untuk teks/objek, bukan untuk garis tepi.
-- **Minimalkan garis pemisah.** Jangan pasang rule atas/bawah tiap panel, kartu, baris daftar, atau footer. Pisahkan blok dengan jarak, hierarki tipografi, dan bidang warna. Garis hanya untuk hal fungsional: sumbu chart, penghubung diagram, outline stamp, atau batas objek yang memang kotak.
-- **Jangan terlalu sering pakai box.** Hindari kartu berisi background + border + shadow untuk setiap blok. Susun dengan tipografi, jarak, hairline, dan satu bidang warna saja. Kotak hanya untuk benda yang memang kotak (dokumen, stempel, chip kecil), bukan untuk semua konten.
+- **Jangan pakai bilah warna vertikal di tepi kiri elemen.** `border-left` berwarna atau pita aksen kiri terlihat seperti template. Pakai underline, garis horizontal fungsional, atau stempel.
+- **Foreground di atas background ramai wajib punya scrim.** Pasang backdrop gelap/kertas yang ikut beranimasi bersama elemennya.
+- **Periksa kontras dan z-order, bukan cuma posisi.** Pastikan rasio kontras WCAG AA (4.5:1 teks normal, 3:1 teks besar) lolos di `check`.
+- **Setiap scene butuh gerakan utama yang terlihat.** Minimal satu objek bergerak, garis menggambar, angka menghitung, atau kamera bergerak per beat besar.
+- **Merah hanya untuk temuan yang mustahil/salah** (dalam video editorial/analitik; kecuali brand brief menetapkan lain dan dicatat di `SPEC.md`). Kuningan/aksen dipakai sangat hemat (1-2 highlight per beat).
+- **Jangan pakai garis border berwarna atau terlalu sering memakai box.** Pisahkan blok dengan jarak, skala tipografi, hairline netral tipis (`rgba(..., 0.14)`), dan bidang warna seperlunya.
 
-## 6. Video presentasi HTML: data-sains (selesai, jangan diubah)
+## 6. Proyek masa lalu (Arsip Read-Only)
 
-- `projects/data-sains-review-5min/`: 1920x1080, 8 scene, durasi 5:00, naskah `naskah.md`. Status: final untuk project kampus.
-- Deliverable final: `render/final.mp4` (5:00, 1920x1080, 30 fps). Jangan render ulang, jangan ubah timeline, aset, atau file final ini saat mengerjakan pekerjaan lain.
-- Timeline aktif: `aset/documentary_v3.html`, API frame `window.setTime(detik)`. Ini hanya referensi alur HTML, bukan template kerja.
-- Aset ada di `aset/paper_pages/`. Dari `aset/documentary_v3.html`, path yang benar `paper_pages/page_6.png`, bukan `../paper_pages/page_6.png`. Path salah membuat gambar blank.
-- `editorial_*.html` dan `scene_player.html` adalah versi lama. Jangan campur ke timeline aktif.
-- Catatan bug historis, disimpan sebagai referensi. Jangan ubah project ini tanpa izin:
-  - `../paper_pages/...` → gambar jurnal tidak load;
-  - warning bar menimpa lingkaran merah di Scene 1;
-  - teks pertanyaan Scene 2 selebar layar sehingga menabrak jurnal putih di kiri;
-  - badge identitas menimpa label `NVDA / NASDAQ` di kanan atas.
-- Angka wajib: Hybrid MAE 1.72 / RMSE 2.26; LSTM murni MAE 9.15 / RMSE 6.72. MAE > RMSE di baseline adalah temuan review, bukan typo yang boleh dibetulkan.
+Folder di bawah ini adalah proyek selesai / contoh historis dari era sebelum migrasi penuh ke HyperFrames. **Jangan ubah, refactor, atau render ulang tanpa permintaan eksplisit user:**
 
-## 6b. Contoh output 30 detik
-
-- `projects/example-30s/`: trailer 30 detik dari `BridgeShort`, composition `Example30s` (900 frame, 30 fps, 1080x1920), tanpa audio.
-- Source: `engine/src/videos/example-30s/Excerpt.tsx`. Dia memakai salinan bridge di folder yang sama (`./Bridge`) dan prop `frameMap`: frame cerita 987-1406, cut, frame cerita 1545-2024.
-- Contoh ini referensi reuse, bukan project kerja. Jangan mengubah `BridgeShort` tanpa menjaga `frameMap` tetap kompatibel dan menyamakan `templates/bridge/`.
-- Render ulang hanya kalau perlu:
-
-  ```powershell
-  python scripts/render_remotion.py Example30s projects/example-30s/render/final.mp4 --scale 1.0 --concurrency 1
-  ```
-
-- QA still ada di `projects/example-30s/render/qa/`. Cek minimal frame 30 (judul), 419/420 (cut), 885 (credit akhir), dan 899 (frame terakhir).
+- `projects/data-sains-review-5min/`: video presentasi HTML final 5:00 (`render/final.mp4`). Jangan diubah.
+- `projects/example-30s/`: contoh arsip Remotion 30s (`Example30s`).
+- `projects/fifa-posisi-5min/`: video presentasi Remotion 7:37 yang sudah selesai (`render/final.mp4`).
+- `projects/hf-smoke/`: smoke test awal HyperFrames 8 detik (`render/final.mp4`), dipakai sebagai referensi struktur komposisi HyperFrames.
 
 ## 7. Konten: anti-slop
 
-- Setiap kalimat bisa diucapkan dengan napas normal; ideal 12–20 kata.
+- Setiap kalimat bisa diucapkan dengan napas normal; ideal 12-20 kata.
 - Satu paragraf satu ide. Transisi merangkum yang baru dan menghubungkan ke berikutnya.
-- Jangan pakai template: "Selanjutnya kita akan...", "Seperti yang bisa kita lihat...", "Hal ini menunjukkan bahwa...".
-- Kata kerja aktif. Angka harus punya sumber (Tabel X, Gambar Y, halaman Z); jangan bulatkan tanpa alasan.
+- Jangan pakai klise template ("Selanjutnya kita akan...", "Seperti yang bisa kita lihat...", "Hal ini menunjukkan bahwa...", kontras "bukan X, tapi Y" yang diulang-ulang).
+- Kata kerja aktif. Angka harus punya sumber (Tabel X, Gambar Y, halaman Z); jangan bulatkan tanpa alasan dan jangan "memperbaiki" angka sumber yang memang janggal (catat sebagai temuan).
 - Jangan pakai em dash. Ganti dengan koma, titik, titik dua, atau tanda hubung biasa.
-- Target kata: 5 menit = 750–810 kata; 10 menit = 1500–1650 kata. Hitung sebelum menyatakan selesai.
+- Target kata: 5 menit = 750-810 kata; 10 menit = 1500-1650 kata (atau ~2,2 kata/detik untuk TTS yang padat jeda visual). Hitung kata sebelum menyatakan selesai.
 
 ## 8. Format PROJECT.md
 
-```markdown
-# [Judul]
+Gunakan [`templates/project/PROJECT.md`](templates/project/PROJECT.md) via `scripts/new_project.py`. Struktur wajib:
 
-## Brief
-[Satu paragraf: video apa, untuk apa, format, durasi, siapa penyampai]
-
-## Deliverables
-- [ ] ...
-
-## Status
-Terakhir diupdate: YYYY-MM-DD
-
-### Selesai
-- ...
-
-### Sedang dikerjakan
-- ...
-
-### Belum dimulai
-- ...
-
-## Catatan
-[Keputusan teknis, angka penting, hal lintas sesi]
-```
+- **Brief**: satu paragraf (apa videonya, format HyperFrames `WxH @ fps`, durasi target, siapa penyampai, deadline).
+- **Deliverables**: checklist naskah, `SPEC.md`, komposisi `video/`, hasil `check --json`, `snapshot --review`, `render/final.mp4`, dan `REVIEW.md`.
+- **Status**: `Terakhir diupdate: YYYY-MM-DD`, dipisah menjadi `Selesai`, `Sedang dikerjakan`, dan `Belum dimulai`.
+- **Catatan**: keputusan teknis, angka kritis + sumbernya, palet, dan temuan QA lintas sesi.
 
 ## 9. Render / export
 
-- `ffmpeg` tidak ada di PATH. Ambil path-nya:
-  `python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"`
-- HTML timeline: preview dulu, lalu render per frame lewat Playwright, bukan screen recording real-time.
+- `ffmpeg` tidak ada di PATH sistem. HyperFrames memakai `ffmpeg.exe` + `ffprobe.exe` statis di `D:\hyperframes-tools\ffmpeg\bin` yang otomatis ditambahkan ke `PATH` oleh `scripts/hyperframes_cli.py`.
+- Semua cache dan temp diarahkan ke `D:` (`D:\hyperframes-cache`, `D:\hyperframes-extract-cache`, `D:\hyperframes-tmp`). Jangan biarkan render menumpuk file di drive `C:`.
+- Render lewat wrapper ke folder project, **wajib pakai `--workers 1`** di laptop ini (RAM total ~11.9 GB, tiap worker Chrome ~256 MB):
 
-  ```powershell
-  python scripts/render_html.py projects/<slug>/aset/timeline.html --out projects/<slug>/render/video.mp4
-  ```
+```powershell
+python scripts/hyperframes_cli.py render projects/<slug>/video --output projects/<slug>/render/final.mp4 --quality delivery --workers 1
+```
 
-- Remotion: pakai wrapper dari root, jangan panggil `npx` langsung tanpa temp.
-
-  ```powershell
-  python scripts/render_remotion.py <CompositionId> projects/<slug>/render/final.mp4 --scale 1.3333
-  ```
-
-  Atau dari `engine/`: `npm run render -- <CompositionId> out/<name>.mp4 --scale 1.3333`.
-- `scripts/render_remotion.py` memindahkan `TEMP`/`TMP` ke `D:\remotion-tmp` (atau `%REMOTION_TMP%`). Jangan render Remotion dengan temp di `C:` yang sempit.
-- Simpan hasil akhir di `projects/<slug>/render/`. Jangan menaruh output render di root repo.
-- `engine/README.md` memuat versi package yang di-pin dan troubleshooting canvas blank.
+- Catatan resolusi: untuk `1440x2560`, buat komposisi langsung pada `data-width="1440" data-height="2560"` (jangan pakai `--resolution portrait-1440p` pada komposisi `1080x1920`, karena rasio `4/3` bukan kelipatan integer).
+- Audio ditempatkan langsung lewat `<audio id="..." data-start="..." data-volume="...">` di `video/index.html` atau `compositions/*.html` (tidak butuh langkah mux terpisah).
+- Setelah render selesai, verifikasi file MP4 hasil encode:
+  1. Cek stream, durasi, resolusi, fps, codec via `ffprobe` (`D:\hyperframes-tools\ffmpeg\bin\ffprobe.exe`).
+  2. Ekstrak frame uji memakai `-fps_mode passthrough` (jangan `-vsync 0`) dan cocokkan dengan still QA.
+  3. Jika ada audio, jalankan `python scripts/hyperframes_cli.py audio projects/<slug>/render/final.mp4 --json`.
 
 ## 10. Sebelum menyatakan selesai
 
-- [ ] screenshot QA bersih, tanpa aset hilang / overlap
-- [ ] `npm run typecheck` lolos kalau menyentuh `engine/`
-- [ ] `python scripts/doctor.py` tanpa failure kalau mengubah setup
-- [ ] naskah dihitung kata
-- [ ] `PROJECT.md` **Status** sudah diupdate
-- [ ] tidak ada file versi duplikat
-- [ ] `Example30s` masih bisa dirender kalau `BridgeShort` berubah (cek frame 30, 419, 420, 885)
-- [ ] `projects/data-sains-review-5min/` tidak berubah
+- [ ] AI Setup Check lolos (`python scripts/doctor.py` + `python scripts/hyperframes_cli.py doctor --json` diverifikasi `.ok` dan `.checks[]`)
+- [ ] `python scripts/hyperframes_cli.py check <project>/video --at ... --snapshots --json` lolos (`ok: true`, `browserSkipped: false`, semua warning ditinjau)
+- [ ] Screenshot QA (`snapshot` / `--review`) dibuka dan diperiksa sendiri oleh AI, bersih tanpa overlap/aset hilang
+- [ ] Render `--workers 1` selesai, diverifikasi dengan `ffprobe`, frame hasil encode cocok dengan still QA, dan `audio --json` dicek bila ada audio
+- [ ] Naskah sudah dihitung kata dan bebas em dash
+- [ ] `PROJECT.md` **Status** dan `REVIEW.md` sudah diperbarui
+- [ ] Tidak ada file versi duplikat (`naskah-v2.md`, dll.)
+- [ ] Proyek arsip (`data-sains-review-5min`, `example-30s`, `fifa-posisi-5min`) tidak ikut terubah

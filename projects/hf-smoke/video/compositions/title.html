@@ -1,0 +1,54 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+    #title-block {
+      left: 120px;
+      top: 430px;
+      width: 660px;
+    }
+    .title-line {
+      display: block;
+      font-family: "EB Garamond", Georgia, serif;
+      font-size: 104px;
+      line-height: 1.06;
+      letter-spacing: -0.015em;
+      color: #f3ede2;
+    }
+    .accent {
+      color: #b08d3e;
+      font-style: normal;
+    }
+    #title-rule {
+      display: block;
+      width: 420px;
+      height: 2px;
+      margin-top: 36px;
+      background: rgba(243, 237, 226, 0.32);
+      transform-origin: 0 50%;
+    }
+  </style>
+
+  <div id="root" data-composition-id="title" data-width="1080" data-height="1920">
+    <div id="title-block" class="clip" data-start="0" data-duration="8" data-track-index="1">
+      <span id="title-line1" class="title-line">HTML in.</span>
+      <span id="title-line2" class="title-line">MP4 <em class="accent">out.</em></span>
+      <span id="title-rule"></span>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // One gesture: both lines rise, the hairline draws under them.
+    // No opacity fade on frame 0 — the frame must already carry the title.
+    tl.fromTo("#title-line1", { y: 64 }, { y: 0, duration: 0.8, ease: "power3.out" }, 0);
+    tl.fromTo("#title-line2", { y: 64 }, { y: 0, duration: 0.8, ease: "power3.out" }, 0.08);
+    tl.fromTo("#title-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "power2.inOut" }, 0.4);
+
+    window.__timelines["title"] = tl;
+  </script>
+</template>

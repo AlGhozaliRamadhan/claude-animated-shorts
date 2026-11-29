@@ -13,10 +13,12 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = ROOT / "engine"
+HYPERFRAMES = ROOT / "engine-hyperframes"
 
 results: list[tuple[str, str, str]] = []
 
@@ -125,6 +127,51 @@ def main() -> int:
         add("PASS" if free > 10 else "WARN", "remotion temp", f"{temp} ({free:.1f} GB free)")
     else:
         add("WARN", "remotion temp", "D:/remotion-tmp missing; run scripts/render_remotion.py to create it")
+
+    # HyperFrames: default engine for new videos (see AGENTS.md section 2b).
+    hf_package = HYPERFRAMES / "node_modules" / "hyperframes" / "package.json"
+    if hf_package.is_file():
+        version = json.loads(hf_package.read_text(encoding="utf-8"))["version"]
+        add("PASS", "hyperframes cli", f"{version} (engine-hyperframes/)")
+    else:
+        add("FAIL", "hyperframes cli", "missing; run: cd engine-hyperframes && npm install")
+
+    _, node_version = run(["node", "--version"])
+    try:
+        major = int(node_version.lstrip("v").split(".")[0])
+        add("PASS" if major >= 22 else "FAIL", "node for hyperframes", f"{node_version} (needs >= 22)")
+    except Exception:  # noqa: BLE001
+        add("FAIL", "node for hyperframes", node_version or "node not found")
+
+    try:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from fetch_ffmpeg import default_dest  # noqa: PLC0415
+
+        bin_dir = default_dest() / "ffmpeg" / "bin"
+        missing = [name for name in ("ffmpeg.exe", "ffprobe.exe") if not (bin_dir / name).is_file()]
+        if missing:
+            add("FAIL", "hyperframes ffmpeg", f"missing {', '.join(missing)}; run: python scripts/fetch_ffmpeg.py")
+        else:
+            add("PASS", "hyperframes ffmpeg", str(bin_dir))
+    except Exception as exc:  # noqa: BLE001
+        add("WARN", "hyperframes ffmpeg", str(exc))
+
+    for label, env_var, dirname in (
+        ("hyperframes cache", "HYPERFRAMES_CACHE_DIR", "hyperframes-cache"),
+        ("hyperframes frames cache", "HYPERFRAMES_EXTRACT_CACHE_DIR", "hyperframes-extract-cache"),
+    ):
+        configured = os.environ.get(env_var)
+        if configured:
+            cache = Path(configured)
+        elif Path("D:/").exists():
+            cache = Path("D:/") / dirname
+        else:
+            cache = Path(tempfile.gettempdir()) / dirname
+        if cache.is_dir():
+            free = shutil.disk_usage(cache).free / 1024**3
+            add("PASS" if free > 10 else "WARN", label, f"{cache} ({free:.1f} GB free)")
+        else:
+            add("WARN", label, f"{cache} missing; created on first render")
 
     final = ROOT / "projects" / "data-sains-review-5min" / "render" / "final.mp4"
     if final.is_file():

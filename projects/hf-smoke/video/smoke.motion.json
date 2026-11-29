@@ -1,0 +1,9 @@
+{
+  "duration": 8,
+  "assertions": [
+    { "kind": "appearsBy", "selector": "#title-line1", "bySec": 0.6 },
+    { "kind": "before", "a": "#title-line1", "b": "#count" },
+    { "kind": "staysInFrame", "selector": "#stamp-inner" },
+    { "kind": "keepsMoving" }
+  ]
+}

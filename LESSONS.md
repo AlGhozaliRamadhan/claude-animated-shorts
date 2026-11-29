@@ -1,424 +1,209 @@
 # Lessons for Future Agents
 
-Last updated: 2026-11-06
+Last updated: 2026-11-29
 
-This file is memory, not policy. Each entry records a real failure in this
-workspace, the mechanism behind it, and a way to adapt next time. Read the
-mechanism and decide for the current job. Do not turn one bad render into a
-permanent ban on a setting that may be correct elsewhere.
+This file is memory, not policy. Each entry records a real failure in this workspace, the mechanism behind it, and a way to adapt next time. Read the mechanism and decide for the current job. Do not turn one bad render into a permanent ban on a setting that may be correct elsewhere.
 
 ## How to use this file
 
-- Read it before changing the render pipeline, cutting a timeline, or updating
-  project status.
-- Treat **Adapt** as a decision prompt. It tells you what to check, not what to
-  blindly refuse.
+- Read it before changing the render pipeline, editing timelines, running setup checks, or updating project status.
+- Treat **Adapt** as a decision prompt. It tells you what to check, not what to blindly refuse.
 - Treat **Verify** as the proof. If you skip a check, say why in the handoff.
-- Add an entry when something fails. Keep the evidence: frame number, error
-  text, file path, command output.
+- Add an entry when something fails. Keep the evidence: time/frame, error text, file path, command output.
 - When a lesson conflicts with the user's request, explain the tradeoff and ask.
-  A rule copied without context becomes the next mistake.
 
-## 1. Render pipeline
+---
 
-### 1.1 Default concurrency killed a 900 frame 3D render
+## 1. HyperFrames render pipeline & Windows tooling
 
-**What happened.** On 2026-11-06 the `Example30s` render at the default
-concurrency of 4 stopped at frame 145 with
-`TimeoutError: waiting for the page to render the React component at frame 145
-failed: timeout 33000ms exceeded` and `Target closed`. The same composition
-completed at `--concurrency 1`.
+### 1.1 Calling `npx hyperframes` directly swallows exit codes and ignores drive limits
 
-**Why.** Four browser tabs each held a WebGL canvas, a three.js world, and the
-post chain. The GPU and CPU contended, one page missed the 33 second frame
-deadline, and Remotion closed the target.
+**What happened.** Windows `npx.CMD` returned exit code `1` on successful runs or hid CLI failures, while unpinned `npx` risks fetching a different renderer version and dumping large caches/temp files onto the small `C:` drive.
 
-**Adapt.** For three.js compositions, start at `--concurrency 1`. If render time
-matters, test a 30 to 60 frame range at 2 before committing to a full pass, and
-only raise it when that range succeeds. A simple 2D composition may be fine at
-higher concurrency. The number is a property of the scene, not a universal law.
+**Why.** The Windows `npx` shim breaks exit-code propagation, and HyperFrames defaults to `~/.cache/hyperframes` plus system `%TEMP%`.
 
-**Verify.** A full render completes and encoded frames match the stills. If you
-raise concurrency, run a short range first and report the result.
+**Adapt.** Always invoke HyperFrames through `python scripts/hyperframes_cli.py <command>`. It runs `node engine-hyperframes/node_modules/hyperframes/dist/cli.js` directly, locks telemetry/auto-update off, prepends `D:\hyperframes-tools\ffmpeg\bin` to `PATH`, and redirects `HYPERFRAMES_CACHE_DIR`, `HYPERFRAMES_EXTRACT_CACHE_DIR`, and `TEMP`/`TMP` to `D:`.
 
-### 1.2 Bypassing the wrapper caused false failures and temp pressure
+**Verify.** Output header prints `cache: D:\hyperframes-cache` and `temp: D:\hyperframes-tmp`, and `python scripts/doctor.py` passes `hyperframes cli`.
 
-**What happened.** Calling Remotion through `npx.CMD` returned exit code 1 even
-when the render succeeded. Calling the CLI directly also bundles into the system
-temp drive, which is small on this machine.
+### 1.2 `hyperframes doctor --json` exits 0 even when checks fail
 
-**Why.** The Windows `npx` shim does not propagate the real exit code, and
-Remotion copies `public/` into `TEMP` for every bundle.
+**What happened.** Running `python scripts/hyperframes_cli.py doctor --json` on this machine returned exit code `0` even though JSON reported `"ok": false` (`Memory: 11.9 GB total · 1.3 GB available`, optional `whisper-cpp`, `TTS (Kokoro)`, and `Docker` missing).
 
-**Adapt.** Use `scripts/render_remotion.py`. It calls
-`node node_modules/@remotion/cli/remotion-cli.js` directly and moves
-`TEMP`/`TMP` to `D:\remotion-tmp` (or `%REMOTION_TMP%`). If you must call the CLI
-yourself, do both of those things explicitly.
+**Why.** `doctor --json` is designed as a diagnostic envelope that exits `0` and leaves gating to the caller's inspection of `.ok` and `.checks[]`.
 
-**Verify.** Exit code 0, output file exists, and the wrapper prints the temp
-path. Check `python scripts/doctor.py` for free space.
+**Adapt.** Never treat exit code `0` from `doctor --json` as proof of readiness. Parse `.checks[]` explicitly: gate mandatory local-render checks (`Version`, `CLI binary`, `Node.js` >= 22, `FFmpeg`, `FFprobe`, `Chrome`, `Disk`, `Frames cache`), check `Memory` to choose `--workers 1`, and separate optional tools (`whisper-cpp`, `TTS (Kokoro)`, `Docker`) based on what the current video needs.
 
-### 1.3 A stack bump can blank the canvas
+**Verify.** Read `SETUP_CHECK.md` and report exact `ok` states from both `scripts/doctor.py` and `hyperframes_cli.py doctor --json`.
 
-**What happened.** Newer Remotion, three, and postprocessing versions rendered a
-blank canvas with the bridge post chain. The pinned stack fixed it.
+### 1.3 Parallel render workers risk OOM on an 11.9 GB RAM laptop
 
-**Why.** The look depends on a specific combination of Remotion,
-`@react-three/fiber`, `@react-three/postprocessing`, `postprocessing`, and
-`three`. Their compatibility is narrower than each package's own version range.
+**What happened.** This laptop has 8 CPU cores (`i5-8250U`) and `11.9 GB` total RAM (often ~`1.3 GB` free). Because HyperFrames' `--low-memory-mode` auto-detection triggers only when total RAM is `<= 8 GB`, default `--workers auto` can spawn multiple Chrome render workers (~256 MB+ each) and exhaust RAM.
 
-**Adapt.** The pinned versions in `engine/package.json` are part of the look, not
-housekeeping. If a bump is requested, render one still at a frame that exercises
-ink lines, depth of field, bloom, and the grade before accepting it. If the still
-is blank or the lines change, revert and report.
+**Why.** Core count drives `auto` worker parallelism, while `11.9 GB` sits above the `8 GB` auto-fallback threshold.
 
-**Verify.** A still at `BridgeShort` frame 60 (or another frame with all passes)
-is not blank and matches the reference look.
+**Adapt.** Start all HyperFrames renders on this machine with `--workers 1` (or `--low-memory-mode`). Raise `--workers` only if RAM is freed and a short segment benchmark succeeds cleanly.
 
-## 2. Cuts and timeline
+**Verify.** `projects/hf-smoke` rendered 240 frames cleanly in 21.9 s with `--workers 1` (`h264`, `1080x1920`, `30/1`, `8.000 s`).
 
-### 2.1 A cut landed inside a crossfade
+### 1.4 `imageio-ffmpeg` ships `ffmpeg` without `ffprobe`
 
-**What happened.** The first `Example30s` edit ended segment A at story frame
-1410, composition frame 424. Frame 423 showed a ghosted double exposure: the
-outgoing shot and the incoming shot were both half visible.
+**What happened.** HyperFrames requires both `ffmpeg` and `ffprobe` to inspect media, check audio, and render, whereas the Python `imageio-ffmpeg` package only bundles `ffmpeg.exe`.
 
-**Why.** `layersAt(f)` stacks a second canvas with alpha during place changes and
-shot transitions. A cut at that frame preserves the blend instead of creating a
-clean boundary.
+**Why.** `imageio-ffmpeg` strips `ffprobe` from its wheel.
 
-**Adapt.** Before choosing in and out points, inspect `layersAt(f)` around the
-boundary. End on a frame where one shot is fully opaque. If a blend is the point,
-make it intentional and keep it short. Do not assume every story frame is a
-clean shot.
+**Adapt.** Run `python scripts/fetch_ffmpeg.py` to place static `ffmpeg.exe` and `ffprobe.exe` in `D:\hyperframes-tools\ffmpeg\bin`, and call HyperFrames through `scripts/hyperframes_cli.py`. Note: `doctor --json` records `ffmpeg 9.1-essentials_build` vs `8.0.1` for LUFS comparability; keep all loudness comparisons consistent with the same FFmpeg version (`hyperframes audio` / `normalize-audio`).
 
-**Verify.** Render the last frame before the cut and the first frame after it.
-No half faded double image, no flash of a shot that does not belong.
+**Verify.** `doctor --json` shows `FFmpeg: ok: true` and `FFprobe: ok: true` at `D:\hyperframes-tools\ffmpeg\bin\`.
 
-### 2.2 Constants and prose drifted apart
+### 1.5 Non-integer `--resolution` scaling fails on 1080p -> 1440p
 
-**What happened.** After moving the cut from 424 to 420, comments and notes still
-said 424 and 1549 while the constants said 420 and 1545. The project docs had to
-be re-synced by hand.
+**What happened.** Remotion used `--scale 1.3333` to turn `1080x1920` into `1440x2560`, whereas HyperFrames `--resolution` requires an **integer** Chrome `deviceScaleFactor` matching the composition orientation (`1080 -> 2160` 4K works at `2x`, `1080 -> 1440` does not because `4/3` is non-integer).
 
-**Why.** The frame map lived in several places: constants, comments, `PROJECT.md`,
-`naskah.md`, `README.md`, and `AGENTS.md`.
+**Why.** HyperFrames supersamples via browser `deviceScaleFactor`, not fractional canvas stretch.
 
-**Adapt.** Keep the map in one source in code and derive prose from it where
-possible. When a constant changes, search the repo for the old number before
-continuing.
+**Adapt.** If the deliverable is `1440x2560` (or `2560x1440`), author the composition directly with `data-width="1440" data-height="2560"` (or `2560x1440`). Otherwise render at native `1080` or `4k` (`2x`) and downscale in FFmpeg if needed.
 
-**Verify.** `rg "424|1549"` returns only historical notes, or nothing. All docs
-show the current cut.
+**Verify.** `ffprobe` reports the exact target `width x height`.
 
-### 2.3 Stale QA stills survived an edit
+---
 
-**What happened.** Stills for frames 424, 812, 840, and 880 remained in
-`render/qa/` after the cut moved and the title timing changed. They no longer
-represented the timeline.
+## 2. HyperFrames timelines, seeking, and sub-compositions
 
-**Why.** QA files were named by frame and old files were not removed.
+### 2.1 Using `gsap.from()` inside sub-compositions drifts on seek-back
 
-**Adapt.** Treat the QA set as part of the edit. When the edit changes, delete or
-overwrite stills that no longer match. Keep a small set tied to current key
-frames: opening, title, cut, credit, last frame.
+**What happened.** Sub-compositions using `gsap.from(...)` broke or held wrong initial states when HyperFrames seeked backwards or re-entered a mounted scene.
 
-**Verify.** The QA folder contains no frame outside the current plan.
+**Why.** `gsap.from()` reads the current CSS/computed state once at construction time, while HyperFrames re-seeks scenes independently across arbitrary timestamps and workers.
 
-## 3. Text and layout
+**Adapt.** Always use `gsap.fromTo(...)` with explicit start and end properties inside sub-compositions (`projects/hf-smoke/video/compositions/*.html`), and place tweens at explicit absolute seconds.
 
-### 3.1 The title crowded the right edge and outlived its background
+**Verify.** `python scripts/hyperframes_cli.py snapshot <dir> --at 4,0,4 --no-end` produces identical frames for both `4 s` samples.
 
-**What happened.** The first title was two lines at 82 px. The second line ran
-close to the right edge, and the card stayed visible into a bright shot where the
-scrim no longer protected it. The fix stacked the title over three lines, exited
-at frames 46 to 60 instead of 58 to 78, and strengthened the scrim.
+### 2.2 Host `id`, `data-composition-id`, and `window.__timelines` key mismatch stalls renders
 
-**Why.** Width was estimated by eye, and the exit was timed to a fixed duration
-instead of the shot behind it.
+**What happened.** If a sub-composition host's `id` or `data-composition-id` differs from `#root`'s `data-composition-id` or the key in `window.__timelines[...]`, or if a root/host lacks a timeline without `data-no-timeline`, HyperFrames waits up to 45 seconds per scene and captures static frames.
 
-**Adapt.** Measure the longest line against the frame width minus safe margins.
-Time the exit against the background luminance or the shot boundary, not just a
-timer. A scrim must fade with its text, not appear or disappear on its own.
+**Why.** The runtime resolves each mounted composition's timeline by matching its composition id against `window.__timelines`.
 
-**Verify.** Stills at entry, middle, and exit, rendered at 0.5 scale or full
-size. A 0.25 scale preview hides edge crowding. Check the right edge, contrast
-at the brightest background, and that the scrim is gone when the text is gone.
+**Adapt.** Keep host `id`, host `data-composition-id`, sub-composition `#root` `data-composition-id`, and `window.__timelines["<id>"]` identical. Register `window.__timelines[id]` **last** (after all tweens and after `document.fonts.ready` / async builds). Never call `.add()` on the root timeline for a sub-composition timeline. Never tween `display`, `visibility`, or `autoAlpha` on a `.clip` element itself — animate a child.
 
-### 3.2 Fixed elements overlapped in the data-sains project
+**Verify.** `python scripts/hyperframes_cli.py check <dir> --json` reports `ok: true`, `browserSkipped: false`, and no `sweep_static` or `missing_data_no_timeline` errors.
 
-**What happened.** Historical bugs in `projects/data-sains-review-5min/`:
-the warning bar covered a red circle in Scene 1, the Scene 2 question text ran
-full width and hit the white journal on the left, and the identity badge covered
-the `NVDA / NASDAQ` label in the top right.
+### 2.3 Three.js / Canvas scenes need `hf-seek` + `window.__hf.buildReady`, never `requestAnimationFrame`
 
-**Why.** Absolutely positioned elements were placed without checking the regions
-and z-order of everything else in the scene.
+**What happened.** Clock-driven `requestAnimationFrame` loops, `Date.now()`, `THREE.Clock`, or unseeded `Math.random()` cause frame drift, frozen seeks, or inconsistent seams across render workers.
 
-**Adapt.** Inventory the fixed elements per scene and their rough bounding boxes
-before placing new text. Check at the real render size, not at a zoomed out
-preview. When two elements compete, move one or add a scrim, do not just lower
-opacity.
+**Why.** During render, HyperFrames seeks frames out of order and freezes `Date.now()` / `performance.now()` to the seek timestamp.
 
-**Verify.** Preview at every scene boundary and at the densest moment. Look for
-text collisions, covered labels, and lines behind letters.
+**Adapt.** Register async scene loading and `await renderer.compileAsync(scene, camera)` inside `window.__hf.buildReady["<key>"]`, draw only inside `window.addEventListener("hf-seek", (e) => { ... })` from `e.detail.time`, register async GPU/image work synchronously with `e.detail.waitUntil(promise)`, and seed all procedural randomness.
 
-### 3.3 Foreground over a busy background needs a scrim
+**Verify.** `snapshot --at 4,0,4 --no-end` gives byte-identical `4 s` frames, and `check --json` passes without `sweep_static`.
 
-**What happened.** In the data-sains timeline, text over journal pages and moving
-graphics became hard to read without a backdrop.
+---
 
-**Why.** Opacity alone does not separate foreground from a busy, moving, or high
-contrast background.
+## 3. Text, layout, and HyperFrames safe zones
 
-**Adapt.** Any text, card, or number placed over a graph, document, texture, or
-moving line gets a dark or paper scrim. The scrim animates in and out with its
-element.
+### 3.1 TikTok/Reels/Shorts safe zone narrowed below `y = 840` (`hf-smoke`)
 
-**Verify.** Check contrast at the brightest and busiest frame, not only the first
-frame.
+**What happened.** During `projects/hf-smoke` verification on `1080x1920`, text below `y = 840` extending right of `x = 780` triggered `outside_safe_zone`, and `26 px` caption/label text failed `text_below_floor`.
 
-## 4. Scaffolding and shared code
+**Why.** Vertical social UI leaves `x: 120..888, y: 288..1248` clear at the top/middle, narrowing to `x: 120..780` below `y = 840` for the right-hand action rail; HyperFrames `craft` enforces a minimum readable text floor of `2.6%` of the frame's short side (`28 px` at `1080`).
 
-### 4.1 The scaffold registered the wrong component
+**Adapt.** Keep portrait copy inside `x: 120..780` below `y = 840` (`width: 660px` from `left: 120px`), bump secondary labels to `>= 30 px` at `1080`, or add narrow opt-out attributes (`data-layout-ignore` only for non-reading texture/credit marks).
 
-**What happened.** `scripts/new_project.py` created `Example30s` pointing at
-module `Bridge` and component `BridgeShort`. The actual wrapper was
-`Excerpt.tsx` exporting `Example30s`.
+**Verify.** `check --at ... --snapshots --json` passes with zero `outside_safe_zone` or `text_below_floor` surprises.
 
-**Why.** The scaffold assumes one composition per copied bridge. A second cut in
-the same folder needs different registry fields.
+### 3.2 Title crowding and overlapping fixed elements (from historical projects)
 
-**Adapt.** After scaffolding, open `engine/video-registry.json` and confirm
-`module`, `component`, and `framesExport` match the file you intend to render. If
-you add a second cut, update the JSON and regenerate `registry.ts`.
+**What happened.** In `Example30s`, an 82 px two-line title crowded the right edge and stayed visible into a bright shot without its scrim. In `data-sains-review-5min`, fixed elements overlapped (warning bar over red circle, full-width question hitting left journal, identity badge over `NVDA / NASDAQ`).
 
-**Verify.** `npm run compositions` shows the id, duration, and size you expect.
+**Why.** Width was estimated by eye, exits were fixed timers rather than shot-aware, and foreground elements lacked bounding-box audits and scrims.
 
-### 4.2 Shared bridge changes need propagation
+**Adapt.** Measure line fit (`window.__hyperframes.fitTextFontSize`), check `check --snapshots` finding crops (`finding-NN-<code>.png`) and `--zoom`, tie scrim opacity/motion directly to the foreground element it protects, and run `snapshot --review` to inspect `review-phone.jpg` (360 px width) and cut seams (`-0.2 s` to `+0.2 s`).
 
-**What happened.** Adding the optional `frameMap` prop required edits to
-`templates/bridge/Bridge.tsx`, `engine/src/videos/bridge/Bridge.tsx`, and the
-scaffolded `engine/src/videos/example-30s/Bridge.tsx`.
+**Verify.** Zero `content_overlap`, `canvas_overflow`, or contrast errors in `check --json`, plus manual inspection of full-size PNGs and `review-phone.jpg`.
 
-**Why.** Each project works on its own copy, while the template remains the
-source for future scaffolds.
+---
 
-**Adapt.** Change the template first, then propagate to the engine demo and any
-scaffolded copy that must stay compatible. When copies are meant to be identical,
-compare hashes. When a project intentionally diverges, record why.
+## 4. Assets, paths, and workspace hygiene
 
-**Verify.** `sha256` of the copies matches when they should, and `frameMap`
-remains optional so existing compositions render unchanged.
+### 4.1 Asset paths and vendored dependencies must resolve offline inside `video/`
 
-### 4.3 Docs described the wrong import path
+**What happened.** Relative path mistakes (`../paper_pages/...` from an HTML file inside `aset/`) produced blank images, and CDN `<script>` / Google Font requests risk failing or drifting during offline/headless renders.
 
-**What happened.** `README.md` and `AGENTS.md` said the example imports
-`BridgeShort` from `../bridge`. The scaffolded copy is actually imported from
-`./Bridge`.
+**Why.** Browser paths resolve relative to the HTML/composition file URL, and HyperFrames compositions in this workspace must render deterministically offline (`assets/...` without leading `/`).
 
-**Why.** The reuse pattern was documented from memory instead of from the file.
+**Adapt.** Place vendored JS (`assets/vendor/gsap.min.js`, `three`), `@font-face` font files (`assets/fonts/*.woff2`), images, GLBs, and audio inside `projects/<slug>/video/assets/` and reference them with `assets/...` (no leading `/`) in both `index.html` and `compositions/*.html`. Keep `crossorigin` off media tags and always set an `id` on `<audio>`.
 
-**Adapt.** Before documenting an import, open the file and copy the real path.
-Prefer describing the pattern and linking to the file over restating code that
-will drift.
+**Verify.** `hyperframes lint` and `check --json` pass with zero `runtime` failed requests, zero `audio_src_not_found`, and zero `font_family_without_font_face`.
 
-**Verify.** Search the docs for the path and compare with the source.
+### 4.2 Recursive PowerShell scans time out and shell/ffmpeg flags differ on Windows
 
-## 5. Assets and paths
+**What happened.** `Get-ChildItem -Recurse` timed out past 120 s walking `node_modules/` and huge media folders; `Get-FileHash` was missing in the constrained PowerShell profile; and FFmpeg 9 rejected `-vsync 0` (`Unrecognized option 'vsync'`).
 
-### 5.1 Relative asset paths broke images
+**Why.** PowerShell `-Exclude` does not prune recursion into `node_modules`, and FFmpeg 9 replaced `-vsync 0` with `-fps_mode passthrough`.
 
-**What happened.** In the data-sains timeline, `../paper_pages/page_6.png`
-produced blank journal images. From a file in `aset/`, the correct path is
-`paper_pages/page_6.png`.
+**Adapt.** Use Python (`os.walk` with directory pruning, `hashlib`, `subprocess`) instead of recursive PowerShell directory walks, and use `-fps_mode passthrough` when extracting encoded frames from MP4s.
 
-**Why.** The path is resolved against the HTML file's directory, not the project
-root or the repo root.
+**Verify.** Commands finish in seconds and extract exact frames cleanly.
 
-**Adapt.** Resolve every asset path against the file that uses it. Test by
-opening the timeline from its real location. A path that works from the repo root
-may still fail in the browser.
+### 4.3 `projects/` is huge (~900 MB) and `references/` must never be uploaded
 
-**Verify.** The preview report has `brokenImages: []`, `consoleErrors: []`, and
-`pageErrors: []`.
+**What happened.** A blind `git add .` would stage hundreds of MB of renders, assets, and private reference studies; the initial clone also pointed at the upstream author's remote (removed on 2026-11-06).
 
-### 5.2 Recursive scans time out on this workspace
+**Why.** Active project media lives inside the working tree.
 
-**What happened.** A `Get-ChildItem -Recurse` for audio files ran past the
-120 second timeout because `projects/` holds hundreds of megabytes of video,
-frames, and references.
+**Adapt.** Check `.gitignore` and `git status` before staging. Keep `.hyperframes/`, `video/renders/`, renders, and `references/` out of commits/uploads. Check `git remote -v` before any push and never push without explicit user instruction.
 
-**Why.** The scan walked the whole workspace instead of the folder that mattered.
+**Verify.** `git diff --cached --stat` shows only intended docs/source before committing.
 
-**Adapt.** Scope searches to the folder you need. Use `rg` or `grep` with a path.
-Exclude `projects/`, `references/`, and `node_modules/` when looking for engine
-code or assets.
+---
 
-**Verify.** The command returns quickly. If not, narrow the path instead of
-raising the timeout.
+## 5. Proof, claims, and delivery
 
-### 5.3 Shell and ffmpeg assumptions differ on this machine
+### 5.1 Static `lint` passing is not render QA
 
-**What happened.** `Get-FileHash` was not available in PowerShell, and the
-bundled ffmpeg rejected `-vsync 0` with `Unrecognized option 'vsync'`.
-`-fps_mode passthrough` worked.
+**What happened.** Static checks (`lint`, or `typecheck` in older code) can pass while WebGL shaders, canvas pixels, missing media, contrast errors, or cut seams still fail visually.
 
-**Why.** The PowerShell profile is constrained, and `imageio-ffmpeg` ships
-ffmpeg 9, which uses the newer flag name.
+**Why.** Static lint checks HTML attributes and script patterns without running headless Chrome or decoding the encoded MP4.
 
-**Adapt.** Use Python `hashlib` for file hashes and Python `subprocess` for
-ffmpeg calls. Use `-fps_mode passthrough` when extracting a single encoded
-frame. Get the exact ffmpeg path from `scripts/doctor.py` instead of assuming it
-is on `PATH`.
+**Adapt.** Enforce the full gate in order:
+1. `lint` while drafting
+2. `check --at ... --snapshots --json` (`ok: true`, `browserSkipped: false`)
+3. `snapshot --review` (inspect `review-beats.jpg`, `review-seam-*.jpg`, `review-phone.jpg` and key full-res PNGs)
+4. `render --workers 1` -> `ffprobe` metadata -> `ffmpeg -fps_mode passthrough` encoded frame comparison -> `hyperframes audio <mp4> --json` (if audio) -> `REVIEW.md` + `PROJECT.md` Status update.
 
-**Verify.** The command exits 0 and prints the expected hash, frame, or metadata.
+**Verify.** Report the exact commands run, PNG/MP4 paths inspected, metadata from `ffprobe`, and any warnings waived on purpose.
 
-## 6. Proof and claims
+### 5.2 Do not normalize a surprising source number
 
-### 6.1 Typecheck is not render QA
+**What happened.** In `data-sains-review-5min`, the reviewed paper reported LSTM MAE 9.15 and RMSE 6.72 (mathematically impossible because RMSE >= MAE).
 
-**What happened.** `npm run typecheck` passed while the full render crashed at
-frame 145. Typecheck also cannot catch a blank canvas, a missing GLB, a text
-collision, or a bad cut.
+**Why.** The impossible metric was an actual finding in the reviewed paper, not a typo.
 
-**Why.** TypeScript checks types. It does not run WebGL, resolve public assets, or
-evaluate frame timing.
+**Adapt.** Verify every surprising number against the primary source (`Tabel X / halaman Y`). Preserve it if the source states it, and explain it as a finding rather than altering data silently.
 
-**Adapt.** Use the gate: stills at key frames, a short render segment when the
-composition is heavy, then the full render. Treat the encoded file as the only
-proof of end to end success.
+---
 
-**Verify.** Extract frames from the final MP4, not only from the still renderer.
+## 6. Archive: Historical Remotion & HTML Timeline Lessons (Reference Only)
 
-### 6.2 Do not normalize a number that only looks wrong
+These failures occurred in the archived Remotion (`engine/`) and HTML (`scripts/render_html.py`) pipelines before migrating to HyperFrames. Keep them as historical context when reading `engine/` or porting legacy scenes:
 
-**What happened.** The data-sains baseline reports LSTM MAE 9.15 and RMSE 6.72.
-MAE greater than RMSE is unusual, and an agent could be tempted to "correct" it.
+- **WebGL `--concurrency 1` in Remotion (2026-11-06):** `Example30s` crashed at frame 145 (`TimeoutError 33000ms` / `Target closed`) at default concurrency 4 because four parallel WebGL tabs starved CPU/GPU; `--concurrency 1` succeeded. In HyperFrames, the equivalent protection is `--workers 1`.
+- **Remotion temp & `npx` wrapper (`render_remotion.py`):** `npx.CMD` hid exit codes and Remotion copied ~1.3 GB of `public/` into `C:` temp per bundle; solved by `D:\remotion-tmp` and direct Node invocation (carried over to `scripts/hyperframes_cli.py`).
+- **Remotion dependency pinning (`engine/package.json`):** Bumping `@react-three/postprocessing` / `three` blanked the `BridgeShort` `EffectComposer`; keep `engine/package.json` frozen if touching legacy compositions.
+- **Stale Chrome profile in `D:\remotion-tmp`:** A leftover `puppeteer_dev_chrome_profile-*` caused 25 s browser-connect timeouts after interrupted runs; deleting stale profile folders resolved it.
+- **Crossfade cut & constant/QA drift (`Example30s`):** Cutting inside `layersAt(f)` at story 1410 / frame 424 created a double exposure; moving the cut to 420 / 1545 left stale comments and stale `render/qa/f424.png` stills until cleaned up. In HyperFrames, inspect `review-seam-NN.jpg` around every cut and keep `SPEC.md` + `PROJECT.md` synced.
+- **Documentation drift (`README.md` vs `Excerpt.tsx`):** Documenting import paths from memory (`../bridge` instead of `./Bridge`) caused false docs; always verify file paths directly against disk before documenting.
 
-**Why.** The numbers come from the reviewed paper. The unusual relationship is
-part of the review finding, not a typo.
+---
 
-**Adapt.** Treat surprising numbers as claims to check against the source, not
-errors to fix. If the source says it, keep it and explain it. Change a number
-only with a citation that supports the change.
+## 7. Minimum proof before delivery (HyperFrames)
 
-**Verify.** Every number has a table, figure, or page reference.
-
-### 6.3 Final metadata comes from the encoded file
-
-**What happened.** The stills looked correct, but the delivered MP4 needed its
-own check for duration, frame count, resolution, codec, and audio.
-
-**Why.** Encoding can change levels, drop frames, or produce a file with no audio
-stream even when the composition looked right.
-
-**Adapt.** Run `ffmpeg -i` on the final file and extract a few encoded frames.
-Report duration, resolution, fps, codec, size, and whether audio exists.
-
-**Verify.** The encoded frames match the stills, and the metadata matches the
-composition.
-
-## 7. Repository and delivery
-
-### 7.1 `projects/` is huge, do not add it blindly
-
-**What happened.** The workspace holds roughly 900 MB under `projects/` plus the
-70 MB example render. A blind `git add .` would stage video, frames, and
-private study material.
-
-**Why.** Video assets and renders live in the working tree, not in a build
-artifact folder.
-
-**Adapt.** Check `git status` and `.gitignore` first. Add source and docs
-deliberately. Keep renders out unless the user asks for them. Never upload
-`references/`.
-
-**Verify.** `git diff --cached --stat` before any commit. If large binaries
-appear, unstage them.
-
-### 7.2 The clone pointed at someone else's remote
-
-**What happened.** On 2026-11-06 `origin` was
-`https://github.com/mromidev/claude-animated-shorts.git`, the repo this
-workspace was cloned from. A push would have gone to the original author.
-
-**Why.** Cloning preserves the source remote.
-
-**Adapt.** Check `git remote -v` before any push. Use your own remote or none.
-In this workspace the remote was removed at the user's request.
-
-**Verify.** `git remote -v` is empty or points to the user's repo. No commit or
-push happens without an explicit instruction.
-
-### 7.3 `PROJECT.md` was updated last
-
-**What happened.** `projects/example-30s/PROJECT.md` stayed as scaffold
-placeholder while most of the work was done. The brief, deliverables, and status
-were filled near the end.
-
-**Why.** The render and docs took priority, and the status file was treated as a
-final report instead of a working handoff.
-
-**Adapt.** Fill Brief and Deliverables at scaffold time. Update Status after each
-meaningful step: composition registered, stills checked, render done, docs
-updated. A future session should be able to resume from the file alone.
-
-**Verify.** `PROJECT.md` matches the files on disk and the current render state.
-
-## 8. When a lesson does not fit
-
-A lesson is a record of one failure, not a universal prohibition. Before applying
-one, ask what the current job actually needs.
-
-- `--concurrency 1` is slower. If the user has a deadline, test 2 on a short
-  range, measure it, and report the tradeoff. Do not silently accept a 3 hour
-  render because a note said "always 1".
-- "Red only for findings" is an editorial rule for the data-sains project. A
-  different project may use red as a brand colour. Follow that project's brief
-  and say why the rule does not apply.
-- "Do not edit `templates/bridge/`" applies while working on a project. If the
-  task is to improve the starter itself, editing the template is correct. Then
-  propagate the change to the engine copy and the example.
-- "Never push" means do not push to a remote you do not own. If the user adds
-  their own remote and asks for a push, that is a different situation. Confirm
-  the remote first.
-- A cut inside a crossfade is wrong only when the blend is accidental. A
-  deliberate dissolve can be the right edit. Check `layersAt` and decide.
-
-If a rule and the request conflict, state the risk, propose the adaptation, and
-ask. Silence is worse than a documented tradeoff.
-
-## 9. Adding a new lesson
-
-Use this shape:
-
-```markdown
-### Short title
-
-**What happened.** Date, file, frame, error, or command output.
-
-**Why.** The mechanism, not just the symptom.
-
-**Adapt.** The decision rule. What to check, when to deviate, what to ask.
-
-**Verify.** The cheapest check that would have caught it.
-```
-
-Keep one failure per entry. Do not write "always" or "never" unless the failure
-is truly unconditional. Prefer "start with", "test", "prefer", "confirm". If the
-same mistake happens twice, merge the entries and say what the first entry
-missed.
-
-## 10. Minimum proof before delivery
-
-This is a floor, not a ritual. Adapt it to the job.
-
-- `python scripts/doctor.py` passes, or the failure is understood.
-- `PROJECT.md` is current.
-- `git remote -v` and `git status` are known before any commit or push.
-- `npm run compositions` shows the intended id, duration, and size.
-- Stills at opening, title, every cut, every transition, credit, and last frame.
-- Full render succeeds. Use `--concurrency 1` for the three.js short.
-- `ffmpeg -i` metadata is correct, and encoded frames match the stills.
-- `PROJECT.md` Status is updated with what finished and what remains.
+1. `python scripts/doctor.py` and `python scripts/hyperframes_cli.py doctor --json` checked per `SETUP_CHECK.md`.
+2. `python scripts/hyperframes_cli.py check <project>/video --at ... --snapshots --json` passes with `ok: true` and `browserSkipped: false`; every craft warning reviewed.
+3. `python scripts/hyperframes_cli.py snapshot <project>/video --review` (plus key full-resolution stills) opened and inspected directly by the AI.
+4. `python scripts/hyperframes_cli.py render <project>/video --output <project>/render/final.mp4 --quality delivery --workers 1` completes cleanly.
+5. `ffprobe` confirms duration, resolution, fps, codec, and streams; decoded frames (`-fps_mode passthrough`) match QA stills; `hyperframes_cli.py audio <mp4> --json` checks audio (measured, not heard — state explicitly in `REVIEW.md`).
+6. `PROJECT.md` Status and `REVIEW.md` are updated.

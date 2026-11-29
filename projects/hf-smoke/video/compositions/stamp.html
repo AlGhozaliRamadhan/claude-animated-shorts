@@ -1,0 +1,45 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+    }
+    #stamp-block {
+      left: 120px;
+      top: 1142px;
+      width: 660px;
+    }
+    #stamp-inner {
+      display: inline-block;
+      font-family: "Archivo Black", "Inter", sans-serif;
+      font-size: 56px;
+      line-height: 1.16;
+      letter-spacing: 0.09em;
+      color: #f3ede2;
+      border: 3px solid #f3ede2;
+      padding: 14px 26px 10px;
+      transform-origin: 50% 50%;
+    }
+  </style>
+
+  <div id="root" data-composition-id="stamp" data-width="1080" data-height="1920">
+    <div id="stamp-block" class="clip" data-start="0" data-duration="2.35" data-track-index="3">
+      <span id="stamp-inner">DETERMINISTIC</span>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Overshoot on scale only, settle at -4deg, then hold dead still.
+    tl.fromTo(
+      "#stamp-inner",
+      { scale: 1.85, rotation: -11, opacity: 0 },
+      { scale: 1, rotation: -4, opacity: 1, duration: 0.3, ease: "back.out(1.4)" },
+      0,
+    );
+
+    window.__timelines["stamp"] = tl;
+  </script>
+</template>

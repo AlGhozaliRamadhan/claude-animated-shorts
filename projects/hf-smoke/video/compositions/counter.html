@@ -1,0 +1,76 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+    #counter-block {
+      left: 120px;
+      top: 880px;
+      width: 660px;
+    }
+    #count {
+      display: block;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 168px;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: #f3ede2;
+    }
+    #count-label {
+      display: block;
+      margin-top: 22px;
+      font-family: "Inter", sans-serif;
+      font-size: 30px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(243, 237, 226, 0.58);
+    }
+  </style>
+
+  <div id="root" data-composition-id="counter" data-width="1080" data-height="1920">
+    <div
+      id="counter-block"
+      class="clip"
+      data-start="0"
+      data-duration="3.05"
+      data-track-index="2"
+    >
+      <span id="count">000</span>
+      <span id="count-label">frames seeked, not recorded</span>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const state = { value: 0 };
+    const el = document.getElementById("count");
+
+    tl.fromTo(
+      ["#count", "#count-label"],
+      { y: 42 },
+      { y: 0, duration: 0.6, ease: "power4.out", stagger: 0.07 },
+      0,
+    );
+
+    // 240 = 8 s x 30 fps. The number counts on the seeked timeline, not a wall clock.
+    tl.to(
+      state,
+      {
+        value: 240,
+        duration: 2.3,
+        ease: "power1.inOut",
+        onUpdate: () => {
+          el.textContent = String(Math.round(state.value)).padStart(3, "0");
+        },
+      },
+      0.12,
+    );
+
+    tl.to(["#count", "#count-label"], { opacity: 0, duration: 0.22, ease: "power2.in" }, 2.83);
+
+    window.__timelines["counter"] = tl;
+  </script>
+</template>

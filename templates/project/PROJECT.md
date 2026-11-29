@@ -6,10 +6,15 @@
 
 ## Deliverables
 
-- [ ] Naskah final (`naskah.md`): X kata, Y slide
-- [ ] Tabel slide dengan penanda waktu dan klik
-- [ ] Naskah sudah dihitung katanya
-- [ ] [tambah sesuai kebutuhan project]
+- [ ] Riset referensi & 3 arah treatment (`STORYLINES.md`) atau catatan konsep
+- [ ] Spesifikasi visual & shot list numerik (`SPEC.md`)
+- [ ] Naskah final (`naskah.md`): X kata, durasi target Y detik, bebas em dash
+- [ ] Komposisi HyperFrames (`video/index.html` + `video/compositions/*.html` + aset lokal di `video/assets/`)
+- [ ] Audio stems / mix terpasang di `<audio>` (`video/assets/audio/`), diverifikasi via `hyperframes_cli.py audio`
+- [ ] Gate `check --at ... --snapshots --json` lolos (`ok: true`, `browserSkipped: false`, warning ditinjau)
+- [ ] Review sheet (`snapshot --review`) & still QA di `render/qa/` sudah diperiksa AI
+- [ ] Render final (`render/final.mp4`, `--workers 1`) lolos verifikasi `ffprobe` + frame hasil encode
+- [ ] Catatan pasca-render (`REVIEW.md`) & update `PROJECT.md`
 
 ## Status
 
@@ -17,20 +22,21 @@ Terakhir diupdate: YYYY-MM-DD
 
 ### Selesai
 
-- (kosong)
+- Scaffold project HyperFrames lewat `scripts/new_project.py`
 
 ### Sedang dikerjakan
 
-- Naskah draft awal
+- Penulisan naskah & `SPEC.md`
 
 ### Belum dimulai
 
-- Review naskah
-- [langkah selanjutnya]
+- Implementasi komposisi `video/`
+- QA `check` & `snapshot --review`
+- Render final `render/final.mp4`
 
 ## Catatan
 
-[Keputusan teknis, angka kritis, hal yang harus konsisten lintas sesi]
+[Keputusan teknis, palet hex, ukuran font px, angka kritis, hal yang harus konsisten lintas sesi]
 
 **Angka / klaim yang tidak boleh salah:**
 | Klaim | Sumber |
@@ -40,5 +46,9 @@ Terakhir diupdate: YYYY-MM-DD
 ## Link File
 
 - Naskah final → [`naskah.md`](naskah.md)
-- Slide → [path]
-- Referensi → [path]
+- Spesifikasi visual → `SPEC.md`
+- Komposisi HyperFrames → [`video/index.html`](video/index.html)
+- Sub-komposisi scene → [`video/compositions/`](video/compositions/)
+- QA still → `render/qa/`
+- Render final → `render/final.mp4`
+- Catatan review → `REVIEW.md`

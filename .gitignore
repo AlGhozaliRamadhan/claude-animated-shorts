@@ -15,6 +15,7 @@ kenney-*.zip
 projects/*/render/**/*.mp4
 projects/*/render/**/*.wav
 projects/*/render/**/*.mp3
+projects/*/render/*.log
 projects/*/*.mp4
 
 # === QA screenshots (regenerable from source) ===
@@ -43,6 +44,10 @@ references/
 
 # === Typography template video (too large) ===
 templates/Typography lyrics music video/*.mp4
+
+# === HyperFrames (project state, compiled artifacts, regenerable) ===
+.hyperframes/
+projects/*/video/renders/
 
 # === Editor / OS junk ===
 .DS_Store

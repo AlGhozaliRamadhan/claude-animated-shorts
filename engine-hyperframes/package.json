@@ -1,0 +1,9 @@
+{
+  "name": "claude-animated-shorts-hyperframes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned HyperFrames CLI for the HTML-to-MP4 pipeline. Default engine for new videos; Remotion (engine/) stays for the legacy three.js bridge compositions.",
+  "dependencies": {
+    "hyperframes": "0.9.85"
+  }
+}
